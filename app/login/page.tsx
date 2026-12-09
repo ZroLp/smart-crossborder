@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import { useAuth } from '@/lib/auth/auth-context'
+import { loginErrorMessage } from '@/lib/auth/login-errors'
 import { useTranslation } from '@/lib/i18n/use-translation'
 import { trackEvent } from '@/lib/analytics/track-event'
 
@@ -39,6 +40,7 @@ function LoginPageContent() {
   const [authError, setAuthError] = useState('')
   const [loginError, setLoginError] = useState('')
   const [registerError, setRegisterError] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const fetchShops = useCallback(async () => {
@@ -128,7 +130,7 @@ function LoginPageContent() {
       if (data.success) {
         await refresh()
       } else {
-        setLoginError(data.error || t('auth.loginFailed'))
+        setLoginError(loginErrorMessage(data.code, data.error))
       }
     } catch {
       setLoginError(t('auth.networkError'))
@@ -460,6 +462,9 @@ function LoginPageContent() {
                   type="text"
                   data-testid="username"
                   value={username}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   onChange={(e) => setUsername(e.target.value)}
                   onKeyDown={(e) => handleKeyDown(e, handleLogin)}
                   placeholder={t('login.usernamePlaceholder')}
@@ -468,15 +473,26 @@ function LoginPageContent() {
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-sm text-[#4E5969]">{t('login.passwordLabel')}</label>
-                <input
-                  type="password"
-                  data-testid="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(e, handleLogin)}
-                  placeholder={t('login.passwordPlaceholder')}
-                  className="border border-gray-200 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:border-primary"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    data-testid="password"
+                    value={password}
+                    autoComplete="new-password"
+                    spellCheck={false}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => handleKeyDown(e, handleLogin)}
+                    placeholder={t('login.passwordPlaceholder')}
+                    className="w-full border border-gray-200 rounded-lg px-4 py-2.5 pr-16 text-sm focus:outline-none focus:border-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-primary"
+                  >
+                    {showPassword ? '隐藏' : '显示'}
+                  </button>
+                </div>
               </div>
             </div>
 
