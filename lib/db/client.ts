@@ -254,7 +254,7 @@ export function createPgClient(connectionString?: string): DbClient {
  * PGlite 引擎的创建放在 CJS 顶层（Jest setup 文件或 node 脚本），
  * 避免在 Jest vm 沙箱内初始化 WASM（需要 --experimental-vm-modules）。
  */
-function ensurePglitePoolConfig(): ConstructorParameters<typeof Pool>[0] {
+function ensurePglitePoolConfig(persistent = false): ConstructorParameters<typeof Pool>[0] {
   const preset = (globalThis as Record<string, unknown>).__SUMAITONG_PGLITE_CONFIG__ as
     | ConstructorParameters<typeof Pool>[0]
     | undefined;
@@ -277,7 +277,13 @@ function ensurePglitePoolConfig(): ConstructorParameters<typeof Pool>[0] {
     /* 缺少 WASM 文件时走 PGlite 默认加载路径 */
   }
 
-  const engine = new pglite.PGlite(undefined, options);
+  let dataDir: string | undefined;
+  if (persistent) {
+    dataDir = process.env.PGLITE_DATA_DIR || pathMod.join(process.cwd(), 'data', 'pglite');
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+
+  const engine = new pglite.PGlite(dataDir, options);
   const config = createPgConfig(engine) as ConstructorParameters<typeof Pool>[0];
   // P9-01: 与 jest.pglite-setup.cjs 相同 —— 每个 pg Client 拥有独立 PglitePgConnection，
   // 避免 pg-pool 内多 Client 共享同一连接对象导致消息串台（rowDescription 类 flake）。
@@ -322,7 +328,16 @@ export function createPgliteClient(): DbClient {
   return client;
 }
 
-/** 默认引擎：DATABASE_URL 存在则用 Postgres，否则内存 PGlite（开发降级）。 */
+/**
+ * 文件持久化 PGlite（开发环境无 DATABASE_URL 时使用）。
+ * 数据落在 data/pglite，重启开发服务器后账号与业务数据仍在。
+ * 生产环境仍应配置 DATABASE_URL 使用 PostgreSQL。
+ */
+export function createPersistentPgliteClient(): DbClient {
+  return new PgDbClient(ensurePglitePoolConfig(true));
+}
+
+/** 默认引擎：DATABASE_URL 存在用 Postgres；测试用内存 PGlite；开发用文件 PGlite。 */
 export function createDefaultClient(): DbClient {
   if (process.env.DATABASE_URL) {
     return createPgClient();
@@ -330,6 +345,10 @@ export function createDefaultClient(): DbClient {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('DATABASE_URL must be set in production');
   }
-  console.warn('[db] DATABASE_URL not set — falling back to in-memory PGlite (data will not persist)');
-  return createPgliteClient();
+  if (process.env.NODE_ENV === 'test') {
+    console.warn('[db] DATABASE_URL not set — falling back to in-memory PGlite (test only)');
+    return createPgliteClient();
+  }
+  console.warn('[db] DATABASE_URL not set — using file-backed PGlite at data/pglite');
+  return createPersistentPgliteClient();
 }

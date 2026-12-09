@@ -63,24 +63,28 @@
 
 ## 快速开始
 
-环境要求：Node.js 20+（Docker 镜像基于 `node:20-alpine`）、npm、Docker（用于本地 Postgres/Redis）。
+环境要求：Node.js 20+、npm。Docker/PostgreSQL 可选：未配置 `DATABASE_URL` 时，开发环境会自动使用文件型 PGlite（数据保存在 `data/pglite`），无需安装数据库；需要生产同构环境时再启动 PostgreSQL。
 
 ```bash
 # 1. 安装依赖
 npm install
 
-# 2. 启动依赖服务（Postgres 16 + Redis 7）
-docker compose up -d
-
-# 3. 配置环境变量
+# 2. （可选）配置环境变量
+#    不配置 DATABASE_URL 时使用文件 PGlite
 cp .env.example .env        # Windows 可用 copy .env.example .env
 
-# 4. 启动开发服务器
+# 3. 启动开发服务器
 npm run dev
 # 打开 http://localhost:3000
 ```
 
 首次启动会自动执行幂等建表与迁移（`lib/db/init.ts`）。
+
+数据库选择：
+
+- **不配置 `DATABASE_URL`**：开发环境使用文件 PGlite，数据在 `data/pglite`，重启后保留
+- **配置 `DATABASE_URL`**：连接 PostgreSQL 16（可 `docker compose up -d`），用于生产同构环境
+- 测试环境使用内存 PGlite，每次测试自动重建 schema
 
 演示数据说明：
 
@@ -102,7 +106,8 @@ npm run dev
 
 | 变量 | 说明 |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL 连接串（必填） |
+| `DATABASE_URL` | PostgreSQL 连接串；生产必填，开发不填则使用文件 PGlite |
+| `PGLITE_DATA_DIR` | 文件 PGlite 数据目录，默认 `data/pglite` |
 | `PG_POOL_SIZE` | 连接池上限，默认 10 |
 | `REDIS_URL` | 可选；配置后限流状态共享、任务取消跨实例广播，缺失自动降级内存态 |
 | `OPENAI_API_KEY` | OpenAI Key；不配置时六个 Agent 使用本地规则回退 |
