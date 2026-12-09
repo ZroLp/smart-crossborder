@@ -1,6 +1,8 @@
 # dependencies
 node_modules/
 .pnpm-store/
+# portable Node runtime (local only)
+node/
 
 # next.js build output
 .next/

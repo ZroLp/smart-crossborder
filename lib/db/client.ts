@@ -73,10 +73,17 @@ export function toPostgresSql(sql: string, paramCount: number): string {
   return out;
 }
 
-/** INSERT 语句追加 RETURNING "id"（已有 RETURNING 子句时不动）。 */
+/** 没有 `id` 列的表：INSERT 时不能追加 RETURNING "id"。 */
+const TABLES_WITHOUT_ID = new Set(['oauth_states', 'sessions', 'plans', 'tax_rates']);
+
+/** INSERT 语句追加 RETURNING "id"（已有 RETURNING 子句或无 id 列的表不动）。 */
 function withReturning(sql: string): string {
   const normalized = sql.trim().replace(/\s+/g, ' ');
   if (!/^insert\b/i.test(normalized) || /\breturning\b/i.test(normalized)) return sql;
+
+  const target = normalized.match(/^insert\s+into\s+"?([a-zA-Z0-9_]+)"?/i)?.[1];
+  if (target && TABLES_WITHOUT_ID.has(target.toLowerCase())) return sql;
+
   return sql + ' RETURNING "id"';
 }
 
